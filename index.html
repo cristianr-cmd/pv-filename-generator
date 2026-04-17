@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Paleovalley — Filename Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #F5F2EC;
+    --surface: #FFFFFF;
+    --border: #E0DAD0;
+    --border-strong: #C8BFB0;
+    --text: #1A1714;
+    --text-muted: #7A7268;
+    --text-hint: #ABA59C;
+    --accent: #2D4A3E;
+    --accent-light: #E8F0EC;
+    --accent-text: #1A2E27;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 48px 24px;
+  }
+
+  .container { max-width: 720px; margin: 0 auto; }
+
+  header { margin-bottom: 40px; }
+
+  .brand {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--text-hint);
+    margin-bottom: 8px;
+  }
+
+  h1 {
+    font-size: 26px;
+    font-weight: 300;
+    color: var(--text);
+    letter-spacing: -.02em;
+    line-height: 1.2;
+  }
+
+  h1 span { font-weight: 500; }
+
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--text-hint);
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-hint);
+    flex-shrink: 0;
+    transition: background .3s;
+  }
+
+  .status-dot.live { background: #4CAF7D; }
+  .status-dot.loading { background: #F5A623; }
+  .status-dot.error { background: #E05C4B; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 28px;
+    margin-bottom: 16px;
+  }
+
+  .card-title {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--text-hint);
+    margin-bottom: 20px;
+  }
+
+  .fields-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 14px;
+  }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+
+  .field label {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .field select,
+  .field input {
+    height: 38px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0 12px;
+    font-size: 13px;
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    width: 100%;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23ABA59C' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 32px;
+    transition: border-color .15s;
+  }
+
+  .field input {
+    background-image: none;
+    padding-right: 12px;
+  }
+
+  .field select:focus,
+  .field input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .field select.has-value,
+  .field input.has-value {
+    border-color: var(--accent);
+    background-color: var(--accent-light);
+    color: var(--accent-text);
+    font-weight: 500;
+  }
+
+  .output-card {
+    background: var(--accent);
+    border: none;
+    border-radius: var(--radius-lg);
+    padding: 28px;
+    margin-bottom: 16px;
+  }
+
+  .output-label {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,.5);
+    margin-bottom: 12px;
+  }
+
+  .output-name {
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 500;
+    color: #FFFFFF;
+    word-break: break-all;
+    line-height: 1.5;
+    min-height: 28px;
+  }
+
+  .output-name.empty {
+    color: rgba(255,255,255,.35);
+    font-family: var(--sans);
+    font-weight: 300;
+    font-size: 14px;
+  }
+
+  .segments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 16px;
+    min-height: 24px;
+  }
+
+  .seg {
+    font-size: 11px;
+    font-family: var(--mono);
+    padding: 3px 10px;
+    border-radius: 100px;
+    background: rgba(255,255,255,.15);
+    color: rgba(255,255,255,.8);
+    border: 1px solid rgba(255,255,255,.2);
+  }
+
+  .actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+  }
+
+  .btn {
+    height: 40px;
+    padding: 0 20px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    font-family: var(--sans);
+    font-weight: 500;
+    cursor: pointer;
+    transition: all .15s;
+    border: none;
+  }
+
+  .btn-copy { background: #FFFFFF; color: var(--accent); }
+  .btn-copy:hover { background: rgba(255,255,255,.88); }
+  .btn-copy:active { transform: scale(.98); }
+  .btn-copy.copied { background: #4CAF7D; color: #fff; }
+
+  .btn-reset {
+    background: rgba(255,255,255,.1);
+    color: rgba(255,255,255,.7);
+    border: 1px solid rgba(255,255,255,.2);
+  }
+  .btn-reset:hover { background: rgba(255,255,255,.18); }
+
+  .skeleton {
+    height: 38px;
+    background: linear-gradient(90deg, #ede9e0 25%, #e4dfd5 50%, #ede9e0 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.2s infinite;
+    border-radius: var(--radius);
+  }
+
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  footer {
+    font-size: 11px;
+    color: var(--text-hint);
+    text-align: center;
+    margin-top: 32px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="brand">Paleovalley</div>
+    <h1>Footage <span>Filename Generator</span></h1>
+    <div class="status-bar">
+      <div class="status-dot loading" id="status-dot"></div>
+      <span id="status-text">Loading values from sheet…</span>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="card-title">Fields</div>
+    <div class="fields-grid" id="fields-grid">
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+    </div>
+  </div>
+
+  <div class="output-card">
+    <div class="output-label">Output filename</div>
+    <div class="output-name empty" id="output">Select fields above to generate a filename</div>
+    <div class="segments" id="segments"></div>
+    <div class="actions">
+      <button class="btn btn-copy" id="btn-copy" onclick="copyName()">Copy to clipboard</button>
+      <button class="btn btn-reset" onclick="resetAll()">Reset</button>
+    </div>
+  </div>
+
+  <footer>Paleovalley Creative Team &mdash; Footage Naming Convention</footer>
+</div>
+
+<script>
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyOqxzVGsGFWVBA3HhFuHg3CRA5WiNuxzxWkPlVKtjMOXCtuk1ZBVJulzISX7msJLCH/exec';
+
+const FALLBACK = {
+  campaign:    { label: 'Campaign / GS', type: 'select', options: ['GS','EarthDay','Summer','Anniv','BFCM','Holiday','NY'] },
+  product:     { label: 'Product',       type: 'select', options: ['BB','BS','OC','SB','GM','WHP','WP'] },
+  flavour:     { label: 'Flavour',       type: 'select', options: ['Chocolate','Vanilla','Caramel','Unflavoured','Turmeric','Savory','Original','Jalapeno','Teriyaki','SumSausage','Garlic','Lemon','Apple','Velvet','Multi'], optional: true },
+  shottype:    { label: 'Shot type',     type: 'select', options: ['Static','Movement'], optional: true },
+  framing:     { label: 'Framing',       type: 'select', options: ['CU','PIn','POut','Pan','TopD','Detail','Wide','General'], optional: true },
+  shotcontent: { label: 'Shot content',  type: 'select', options: ['Raw','Inter','Prep','Pack','Open','TurnT'], optional: true },
+  freetext:    { label: 'Free text',     type: 'text',   optional: true },
+  version:     { label: 'Version',       type: 'select', options: ['V1','V2','V3','V4','V5','V6','V7','V8','V9','V10'], optional: true },
+};
+
+const ORDER = ['campaign','product','flavour','shottype','framing','shotcontent','freetext','version'];
+
+let fieldDefs = JSON.parse(JSON.stringify(FALLBACK));
+
+function setStatus(state, msg) {
+  const dot = document.getElementById('status-dot');
+  const text = document.getElementById('status-text');
+  dot.className = 'status-dot ' + state;
+  text.textContent = msg;
+}
+
+async function loadFromSheet() {
+  try {
+    const res = await fetch(SCRIPT_URL);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    let loaded = false;
+    Object.keys(data).forEach(key => {
+      if (fieldDefs[key] && Array.isArray(data[key]) && data[key].length) {
+        fieldDefs[key].options = data[key];
+        loaded = true;
+      }
+    });
+    if (loaded) {
+      setStatus('live', 'Live — values synced from Google Sheet');
+    } else {
+      setStatus('live', 'Connected — using default values (sheet tabs may be empty)');
+    }
+  } catch(e) {
+    setStatus('error', 'Could not reach sheet — using built-in default values');
+  }
+  buildFields();
+  render();
+}
+
+function buildFields() {
+  const grid = document.getElementById('fields-grid');
+  grid.innerHTML = '';
+  ORDER.forEach(key => {
+    const def = fieldDefs[key];
+    const wrap = document.createElement('div');
+    wrap.className = 'field';
+    const label = document.createElement('label');
+    label.textContent = def.label;
+    wrap.appendChild(label);
+    if (def.type === 'select') {
+      const sel = document.createElement('select');
+      sel.id = 'f-' + key;
+      const ph = document.createElement('option');
+      ph.value = '';
+      ph.textContent = def.optional ? '— skip —' : '— select —';
+      sel.appendChild(ph);
+      (def.options || []).forEach(o => {
+        const opt = document.createElement('option');
+        opt.value = o; opt.textContent = o;
+        sel.appendChild(opt);
+      });
+      sel.addEventListener('change', () => { updateHasValue(sel); render(); });
+      wrap.appendChild(sel);
+    } else {
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.id = 'f-' + key;
+      inp.placeholder = 'e.g. Pills on Tray';
+      inp.addEventListener('input', () => { updateHasValue(inp); render(); });
+      wrap.appendChild(inp);
+    }
+    grid.appendChild(wrap);
+  });
+}
+
+function updateHasValue(el) {
+  el.value.trim() ? el.classList.add('has-value') : el.classList.remove('has-value');
+}
+
+function buildTokens() {
+  return ORDER.map(key => {
+    const el = document.getElementById('f-' + key);
+    if (!el) return null;
+    const v = el.value.trim();
+    if (!v) return null;
+    return { key, val: v };
+  }).filter(Boolean);
+}
+
+function render() {
+  const tokens = buildTokens();
+  const out = document.getElementById('output');
+  const segs = document.getElementById('segments');
+  if (!tokens.length) {
+    out.textContent = 'Select fields above to generate a filename';
+    out.className = 'output-name empty';
+    segs.innerHTML = '';
+    return;
+  }
+  const name = tokens.map(t => t.val).join('_');
+  out.textContent = name;
+  out.className = 'output-name';
+  segs.innerHTML = tokens.map(t => `<span class="seg">${t.val}</span>`).join('');
+}
+
+function copyName() {
+  const tokens = buildTokens();
+  if (!tokens.length) return;
+  navigator.clipboard.writeText(tokens.map(t => t.val).join('_')).then(() => {
+    const btn = document.getElementById('btn-copy');
+    btn.textContent = 'Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy to clipboard'; btn.classList.remove('copied'); }, 1800);
+  });
+}
+
+function resetAll() {
+  ORDER.forEach(key => {
+    const el = document.getElementById('f-' + key);
+    if (el) { el.value = ''; el.classList.remove('has-value'); }
+  });
+  render();
+}
+
+loadFromSheet();
+</script>
+</body>
+</html>
