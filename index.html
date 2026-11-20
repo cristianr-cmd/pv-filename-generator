@@ -178,6 +178,15 @@
   .output-label { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.6); margin-bottom: 10px; display: flex; gap: 8px; align-items: center; }
   .output-name { font-family: var(--mono); font-size: 16px; font-weight: 500; word-break: break-all; line-height: 1.5; min-height: 28px; }
   .output-name.empty { color: rgba(255,255,255,.5); font-family: var(--sans); font-weight: 400; font-size: 14px; }
+  .output-name.multi { display: flex; flex-direction: column; gap: 4px; }
+  .out-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left;
+    font: inherit; color: #fff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14);
+    border-radius: 7px; padding: 7px 12px; cursor: pointer; transition: background .15s; }
+  .out-row:hover { background: rgba(255,255,255,.16); }
+  .out-row.copied { background: var(--pv-green); border-color: var(--pv-green); }
+  .out-row span:first-child { word-break: break-all; }
+  .out-hint { font-family: var(--sans); font-size: 11px; font-weight: 700; color: rgba(255,255,255,.6); flex-shrink: 0; }
+  .out-row.copied .out-hint { color: #fff; }
   .segments { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; min-height: 24px; }
   .seg { font-size: 11px; font-family: var(--mono); padding: 3px 10px; border-radius: 100px; background: rgba(255,255,255,.12); color: rgba(255,255,255,.88); border: 1px solid rgba(255,255,255,.18); }
   .seg.missing { background: transparent; border-style: dashed; color: rgba(255,255,255,.5); }
@@ -471,6 +480,7 @@ const FALLBACK = {
 const ORDER = ['campaign','product','flavour','shottype','framing','shotcontent','freetext','version'];
 // Endcard: PRODUCT_FLAVOR_CONCEPTNAME_RATIO — all four required
 const ENDCARD_ORDER = ['product','flavour','concept','ratio'];
+const ALL_RATIOS = '__ALL__';
 
 let fieldDefs = JSON.parse(JSON.stringify(FALLBACK));
 let endcardMode = false;
@@ -533,6 +543,11 @@ function buildFields() {
         opt.value = o; opt.textContent = o;
         el.appendChild(opt);
       });
+      if (endcardMode && key === 'ratio') {
+        const all = document.createElement('option');
+        all.value = ALL_RATIOS; all.textContent = 'All ratios';
+        el.appendChild(all);
+      }
       el.addEventListener('change', onFieldChange);
     } else {
       el = document.createElement('input');
@@ -543,7 +558,7 @@ function buildFields() {
     }
     el.id = 'f-' + key;
     el.dataset.key = key;
-    if (values[key] && (def.type !== 'select' || (def.options || []).includes(values[key]))) el.value = values[key];
+    if (values[key] && (def.type !== 'select' || (def.options || []).includes(values[key]) || (endcardMode && key === 'ratio' && values[key] === ALL_RATIOS))) el.value = values[key];
     updateHasValue(el);
     wrap.appendChild(el);
     grid.appendChild(wrap);
@@ -577,6 +592,18 @@ function buildTokens() {
 
 function endcardComplete(tokens) { return tokens.every(t => !t.missing); }
 
+// One name normally; one per ratio when "All ratios" is picked in endcard mode
+function buildNames(tokens) {
+  const filled = tokens.filter(t => !t.missing);
+  if (!filled.length) return [];
+  const r = filled.find(t => t.key === 'ratio');
+  if (endcardMode && r && r.val === ALL_RATIOS) {
+    return (fieldDefs.ratio.options || []).map(ratio =>
+      filled.map(t => t.key === 'ratio' ? ratio : t.val).join('_'));
+  }
+  return [filled.map(t => t.val).join('_')];
+}
+
 function render() {
   const tokens = buildTokens();
   const filled = tokens.filter(t => !t.missing);
@@ -591,14 +618,27 @@ function render() {
     btn.disabled = endcardMode;
     return;
   }
-  out.textContent = filled.map(t => t.val).join('_');
-  out.className = 'output-name';
+  const names = buildNames(tokens);
+  if (names.length > 1 && endcardComplete(tokens)) {
+    out.className = 'output-name multi';
+    out.innerHTML = names.map(n => `<button type="button" class="out-row" data-name="${escapeHtml(n)}"><span>${escapeHtml(n)}</span><span class="out-hint">copy</span></button>`).join('');
+    out.querySelectorAll('.out-row').forEach(row => row.addEventListener('click', () => {
+      copyText(row.dataset.name).then(() => {
+        row.classList.add('copied'); row.querySelector('.out-hint').textContent = '✓';
+        setTimeout(() => { row.classList.remove('copied'); row.querySelector('.out-hint').textContent = 'copy'; }, 1200);
+      });
+    }));
+  } else {
+    out.textContent = names[0];
+    out.className = 'output-name';
+  }
+  btn.textContent = names.length > 1 && endcardComplete(tokens) ? `Copy all ${names.length}` : 'Copy to clipboard';
 
   if (endcardMode) {
     // Show every slot so it's clear what's still missing
     segs.innerHTML = tokens.map(t => t.missing
       ? `<span class="seg missing">${escapeHtml(fieldDefs[t.key].label)}</span>`
-      : `<span class="seg">${escapeHtml(t.val)}</span>`).join('');
+      : `<span class="seg">${escapeHtml(t.val === ALL_RATIOS ? 'ALL RATIOS' : t.val)}</span>`).join('');
     btn.disabled = !endcardComplete(tokens);
   } else {
     segs.innerHTML = filled.map(t => `<span class="seg">${escapeHtml(t.val)}</span>`).join('');
@@ -615,11 +655,11 @@ function copyName() {
   const filled = tokens.filter(t => !t.missing);
   if (!filled.length) return;
   if (endcardMode && !endcardComplete(tokens)) return;
-  copyText(filled.map(t => t.val).join('_')).then(() => {
+  copyText(buildNames(tokens).join('\n')).then(() => {
     const btn = document.getElementById('btn-copy');
     btn.textContent = 'Copied!';
     btn.classList.add('copied');
-    setTimeout(() => { btn.textContent = 'Copy to clipboard'; btn.classList.remove('copied'); }, 1800);
+    setTimeout(() => { btn.classList.remove('copied'); render(); }, 1800);
   });
 }
 
@@ -704,6 +744,7 @@ function getPlatformRatios(segments) {
   }
   if (plat.includes("google")) {
     ratioSet.add("16x9");
+    ratioSet.add("9x16");
     if (platform === "OTHER") platform = "GOOGLE";
   }
   if (plat.includes("tatari")) {
